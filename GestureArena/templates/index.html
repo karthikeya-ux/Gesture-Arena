@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="text-center mb-3">
+  <h1 class="fw-bold">Rock &middot; Paper &middot; Scissors</h1>
+  <p class="text-secondary mb-0">Show your gesture to the camera. The AI recognises it and the computer plays back.</p>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="panel p-3">
+      <div class="video-wrap">
+        <video id="video" playsinline muted></video>
+        <div id="countdown" class="countdown d-none"></div>
+        <div id="live" class="live-label">Camera is off</div>
+      </div>
+      <div class="d-flex flex-wrap gap-2 mt-3">
+        <button id="startBtn" class="btn btn-success">Start camera</button>
+        <button id="playBtn" class="btn btn-warning" disabled>Play round</button>
+        <button id="stopBtn" class="btn btn-outline-light" disabled>Stop camera</button>
+        <label class="btn btn-outline-secondary ms-auto mb-0">
+          Upload photo instead
+          <input id="fileInput" type="file" accept=".jpg,.jpeg,.png" hidden>
+        </label>
+      </div>
+      <div id="bars" class="mt-3"></div>
+      <div id="message" class="small text-warning mt-2"></div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="panel p-3 mb-3">
+      <h5 class="mb-3">Scoreboard</h5>
+      <div class="row text-center">
+        <div class="col"><div class="score" id="sYou">0</div><div class="small text-secondary">You</div></div>
+        <div class="col"><div class="score" id="sDraw">0</div><div class="small text-secondary">Draws</div></div>
+        <div class="col"><div class="score" id="sCpu">0</div><div class="small text-secondary">Computer</div></div>
+      </div>
+      <button id="resetBtn" class="btn btn-sm btn-outline-secondary mt-3">Reset score</button>
+    </div>
+
+    <div class="panel p-3 mb-3">
+      <h5 class="mb-3">Last round</h5>
+      <div id="round" class="text-center text-secondary">Press <b>Play round</b> to start.</div>
+    </div>
+
+    <div class="panel p-3 small text-secondary">
+      <b class="text-light">Tips for best results</b>
+      <ul class="mb-0 mt-2">
+        <li>Use good light and a plain background.</li>
+        <li>Hold one hand in the middle of the picture, close enough to fill most of it.</li>
+        <li>Keep still during the countdown.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+const EMOJI = {rock: "✊", paper: "✋", scissors: "✌️"};
+const $ = id => document.getElementById(id);
+const video = $("video"), live = $("live"), bars = $("bars"), message = $("message");
+let stream = null, busy = false;
+const score = {you: 0, cpu: 0, draw: 0};
+
+function setMessage(t) { message.textContent = t || ""; }
+
+async function startCamera() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({video: {width: 640, height: 480}});
+    video.srcObject = stream; await video.play();
+    $("startBtn").disabled = true; $("playBtn").disabled = false; $("stopBtn").disabled = false;
+    setMessage(""); liveLoop();
+  } catch (e) {
+    setMessage("Could not open the camera (" + e.message + "). You can upload a photo instead.");
+  }
+}
+function stopCamera() {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; video.srcObject = null; live.textContent = "Camera is off"; bars.innerHTML = "";
+  $("startBtn").disabled = false; $("playBtn").disabled = true; $("stopBtn").disabled = true;
+}
+function grabFrame() {
+  const c = document.createElement("canvas");
+  c.width = video.videoWidth; c.height = video.videoHeight;
+  c.getContext("2d").drawImage(video, 0, 0);
+  return new Promise(res => c.toBlob(res, "image/jpeg", 0.85));
+}
+async function send(url, blob, name) {
+  const fd = new FormData(); fd.append("image", blob, name || "frame.jpg");
+  const r = await fetch(url, {method: "POST", body: fd});
+  return {ok: r.ok, data: await r.json()};
+}
+function showProbabilities(p) {
+  bars.innerHTML = "";
+  Object.entries(p).sort((a, b) => b[1] - a[1]).forEach(([k, v]) => {
+    const row = document.createElement("div"); row.className = "mb-1";
+    const head = document.createElement("div"); head.className = "d-flex justify-content-between small";
+    const l = document.createElement("span"); l.textContent = EMOJI[k] + " " + k;
+    const r = document.createElement("span"); r.textContent = v + "%";
+    head.append(l, r);
+    const bar = document.createElement("div"); bar.className = "progress"; bar.style.height = "6px";
+    const fill = document.createElement("div"); fill.className = "progress-bar bg-success"; fill.style.width = v + "%";
+    bar.append(fill); row.append(head, bar); bars.append(row);
+  });
+}
+async function liveLoop() {
+  while (stream) {
+    if (!busy && video.videoWidth) {
+      busy = true;
+      try {
+        const {ok, data} = await send("/api/predict", await grabFrame());
+        if (ok && stream) {
+          live.textContent = (data.clear ? EMOJI[data.gesture] + " " + data.gesture : "…") + "  " + data.confidence + "%";
+          showProbabilities(data.probabilities);
+        }
+      } catch (e) {}
+      busy = false;
+    }
+    await new Promise(r => setTimeout(r, 700));
+  }
+}
+function showRound(d) {
+  const roundBox = $("round"); roundBox.textContent = "";
+  if (!d.clear) { roundBox.textContent = d.message; return; }
+  const line = document.createElement("div"); line.className = "round-emojis";
+  line.textContent = EMOJI[d.gesture] + "   vs   " + EMOJI[d.computer];
+  const who = document.createElement("div"); who.className = "small text-secondary";
+  who.textContent = "You: " + d.gesture + " (" + d.confidence + "%)   Computer: " + d.computer;
+  const res = document.createElement("div"); res.className = "result " + d.outcome;
+  res.textContent = {win: "You win!", lose: "Computer wins", draw: "It's a draw"}[d.outcome];
+  roundBox.append(line, who, res);
+  if (d.outcome === "win") score.you++; else if (d.outcome === "lose") score.cpu++; else score.draw++;
+  $("sYou").textContent = score.you; $("sCpu").textContent = score.cpu; $("sDraw").textContent = score.draw;
+}
+async function playRound() {
+  if (!stream || busy) return;
+  busy = true; $("playBtn").disabled = true; setMessage("");
+  const cd = $("countdown"); cd.classList.remove("d-none");
+  for (const n of ["3", "2", "1", "Show!"]) { cd.textContent = n; await new Promise(r => setTimeout(r, 700)); }
+  cd.classList.add("d-none");
+  try {
+    const {ok, data} = await send("/api/play", await grabFrame());
+    if (!ok) setMessage(data.error); else { showRound(data); showProbabilities(data.probabilities); }
+  } catch (e) { setMessage("Could not reach the server."); }
+  busy = false; $("playBtn").disabled = false;
+}
+async function playFromFile(file) {
+  if (!file) return;
+  try {
+    const {ok, data} = await send("/api/play", file, file.name);
+    if (!ok) setMessage(data.error); else { setMessage(""); showRound(data); showProbabilities(data.probabilities); }
+  } catch (e) { setMessage("Could not reach the server."); }
+}
+$("startBtn").onclick = startCamera;
+$("stopBtn").onclick = stopCamera;
+$("playBtn").onclick = playRound;
+$("fileInput").onchange = e => { playFromFile(e.target.files[0]); e.target.value = ""; };
+$("resetBtn").onclick = () => {
+  score.you = score.cpu = score.draw = 0;
+  ["sYou", "sCpu", "sDraw"].forEach(i => $(i).textContent = "0");
+  $("round").textContent = "Press Play round to start.";
+};
+</script>
+{% endblock %}

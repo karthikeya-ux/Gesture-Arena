@@ -1,0 +1,16 @@
+Classes: ['paper', 'rock', 'scissors']
+Test accuracy - transfer learning : 96.24%
+Test accuracy - after fine-tuning  : 94.62%
+Test accuracy - TFLite (quantised) : 95.70%
+Keras model size  : 21.93 MB
+TFLite model size : 2.55 MB
+
+              precision    recall  f1-score   support
+
+       paper      1.000     0.839     0.912       124
+        rock      0.861     1.000     0.925       124
+    scissors      1.000     1.000     1.000       124
+
+    accuracy                          0.946       372
+   macro avg      0.954     0.946     0.946       372
+weighted avg      0.954     0.946     0.946       372

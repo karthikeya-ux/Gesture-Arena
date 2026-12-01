@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}About - GestureArena{% endblock %}
+{% block content %}
+<div class="panel p-4 mx-auto" style="max-width:700px">
+  <h2 class="fw-bold">About GestureArena</h2>
+  <p>GestureArena was built during the AIML Virtual Internship (AICTE &ndash; EduSkills, supported by Google for Developers). It brings together the live camera feed work of Module 6, the custom classifier and TensorFlow Lite conversion of Modules 8 and 9, the backend integration of Module 7 and the evaluation methods of Module 10.</p>
+  <h5 class="mt-4">How it works</h5>
+  <ol>
+    <li>The browser captures a frame from your webcam every 0.7 seconds.</li>
+    <li>The frame is sent to the Flask backend, which resizes it to 160 &times; 160 pixels.</li>
+    <li>A MobileNetV2 model (TensorFlow Lite) gives the probability of each gesture: {{ labels|join(", ") }}.</li>
+    <li>When you press <b>Play round</b>, the computer picks a random move and the winner is decided.</li>
+  </ol>
+  <h5 class="mt-4">Limitations</h5>
+  <p class="mb-0">The model was trained on a public dataset of synthetic hand images on a plain background, so accuracy on a real webcam depends on lighting and background. If the confidence is below 60% the round is not counted.</p>
+</div>
+{% endblock %}

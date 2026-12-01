@@ -1,0 +1,14 @@
+:root { --accent: #3ddc84; }
+body { background: #0f1720; color: #e6edf3; }
+.navbar { background: #0b1118; border-bottom: 1px solid #1f2a36; }
+.accent { color: var(--accent); }
+.panel { background: #16212c; border: 1px solid #223142; border-radius: 16px; }
+.foot { color: #6b7a89; }
+.video-wrap { position: relative; background: #000; border-radius: 12px; overflow: hidden; aspect-ratio: 4 / 3; }
+.video-wrap video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.live-label { position: absolute; left: 12px; bottom: 12px; background: rgba(0,0,0,.65); padding: 6px 12px; border-radius: 10px; font-size: 1.1rem; }
+.countdown { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 5rem; font-weight: 800; background: rgba(0,0,0,.35); }
+.score { font-size: 2.4rem; font-weight: 800; }
+.round-emojis { font-size: 3rem; margin-bottom: .25rem; }
+.result { font-size: 1.4rem; font-weight: 700; margin-top: .25rem; }
+.result.win { color: var(--accent); } .result.lose { color: #ff6b6b; } .result.draw { color: #f5c542; }
